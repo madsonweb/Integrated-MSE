@@ -5,7 +5,7 @@ This is the Loopy MSE copy focusing on external integration. Very little from th
 
 # Original READ ME
 
-# LoopyMSE
+LoopyMSE
 A Casio Loopy emulator. WIP, plays commercial games with sound.
 
 Features:
