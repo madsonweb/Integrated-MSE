@@ -1,3 +1,10 @@
+# What is this repo about?
+
+This is the Loopy MSE copy focusing on external integration. Very little from the original source was altered.
+
+
+# Original READ ME
+
 # LoopyMSE
 A Casio Loopy emulator. WIP, plays commercial games with sound.
 
