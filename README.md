@@ -1,6 +1,6 @@
 # What is this repo about?
 
-This is the Loopy MSE copy focusing on external integration. Very little from the original source was altered.
+This is the Loopy MSE copy focusing on external integration. Very little from the original source was altered. I was very hesitant on add this here because the current DEV environment shenanigans. But it is what it is.
 
 
 # Original READ ME
