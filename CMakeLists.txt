@@ -1,4 +1,4 @@
-﻿cmake_minimum_required (VERSION 3.30)
+cmake_minimum_required (VERSION 3.30)
 
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -6,7 +6,7 @@ set (CMAKE_CXX_EXTENSIONS OFF)
 
 project (LoopyMSE LANGUAGES C CXX ASM)
 set (PROJECT_VERSION 0.5.3)
-set (PROJECT_VERSION_BUILD 1.2.3)
+set (PROJECT_VERSION_BUILD 1.2.4)
 set (PROJECT_DESCRIPTION "Loopy My Seal Emulator")
 set (PROJECT_HOMEPAGE_URL "https://github.com/LoopyMSE/LoopyMSE")
 set (PROJECT_ORG "LoopyMSE")
@@ -30,10 +30,16 @@ set (SDL_TESTS OFF CACHE BOOL "" FORCE)
 set (SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set (SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-# Static linking IS an option, however, since we are already in the business of bundling dependencies for distribution,
-# for now we'll bundle our own SDL2.dll
-set (SDL_STATIC OFF CACHE BOOL "" FORCE)
-set (SDL_SHARED ON CACHE BOOL "" FORCE)
+# On Windows and Linux SDL2 and SDL2_image are linked into the program, so it is one file with nothing to copy next to it.
+# On macOS the .app bundle carries the dylibs.
+if (APPLE)
+    set (SDL_STATIC OFF CACHE BOOL "" FORCE)
+    set (SDL_SHARED ON CACHE BOOL "" FORCE)
+else ()
+    set (SDL_STATIC ON CACHE BOOL "" FORCE)
+    set (SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set (BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+endif ()
 
 add_compile_definitions (SDL_MAIN_HANDLED) # Prevents SDL from touching main()
 
@@ -65,6 +71,12 @@ FetchContent_Declare (SDL2_image
     GIT_SUBMODULES ""
 )
 FetchContent_MakeAvailable (SDL2_image)
+
+if (TARGET SDL2-static)
+    set (SDL2_TARGET SDL2-static)
+else ()
+    set (SDL2_TARGET SDL2)
+endif ()
 
 set (DIST_DIR ${PROJECT_BINARY_DIR}/dist)
 set (ASSETS_DIR ${PROJECT_SOURCE_DIR}/assets)
