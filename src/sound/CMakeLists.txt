@@ -5,4 +5,4 @@ add_library (sound STATIC
 			 "loopysound.h"
 )
 
-target_link_libraries (sound PRIVATE SDL2)
+target_link_libraries (sound PRIVATE ${SDL2_TARGET})
