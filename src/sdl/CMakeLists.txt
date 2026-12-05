@@ -9,7 +9,7 @@ add_executable (LoopyMSE
 
 target_link_libraries (LoopyMSE PRIVATE
     core
-    SDL2
+    ${SDL2_TARGET}
     SDL2_image
     Boost::program_options
 )
@@ -29,7 +29,8 @@ target_compile_definitions (LoopyMSE PRIVATE
 
 if (WIN32)
     target_sources (LoopyMSE PRIVATE "windows.rc")
-    target_link_options (LoopyMSE PRIVATE -mwindows -static-libgcc -static-libstdc++)
+    # fully static; winpthread is pulled in whole because std::thread needs its weak symbols
+    target_link_options (LoopyMSE PRIVATE -mwindows -static -static-libgcc -static-libstdc++ -Wl,--whole-archive -lwinpthread -Wl,--no-whole-archive)
 elseif (APPLE)
     set (CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "" FORCE)
     set (CMAKE_MACOSX_RPATH ON)
@@ -54,25 +55,6 @@ install (TARGETS LoopyMSE
 
 if (WIN32)
     install (DIRECTORY ${ASSETS_DIR}/ DESTINATION ${DIST_DIR})
-    # Find anything that MSYS2/build toolchain provided that we haven't statically linked already
-    # Currently this should be just one: libwinpthread-1.dll
-    get_filename_component (WIN_BUILDTOOLS_DIR ${CMAKE_C_COMPILER} DIRECTORY)
-    install (RUNTIME_DEPENDENCY_SET LoopyMSEDeps
-        DESTINATION ${DIST_DIR}
-        DIRECTORIES
-            ${sdl2_BINARY_DIR}
-            ${sdl2_image_BINARY_DIR}
-            ${WIN_BUILDTOOLS_DIR}
-        PRE_EXCLUDE_REGEXES
-            "api-ms-.*"
-            "ext-ms-.*"
-    	POST_EXCLUDE_REGEXES
-	    	[[.*(\\|/)system32(\\|/).*\.dll]]
-    )
-    # We know exactly where SDL2.dll, SDL2_image.dll are and we know we need them
-    # This may be redundant to the step above, but (doing this last) is good insurance that it's not shipping an incorrect SDL2.dll provided by the system
-    install (FILES $<TARGET_FILE:SDL2> DESTINATION ${DIST_DIR})
-    install (FILES $<TARGET_FILE:SDL2_image> DESTINATION ${DIST_DIR})
 elseif (APPLE)
     install (DIRECTORY ${ASSETS_DIR}/ DESTINATION ${DIST_DIR}/LoopyMSE.app/Contents/Resources)
     install (FILES ${ICON_PATH} DESTINATION ${DIST_DIR}/LoopyMSE.app/Contents/Resources)
@@ -87,6 +69,8 @@ elseif (APPLE)
         include (BundleUtilities)
         fixup_bundle (\"${DIST_DIR}/LoopyMSE.app\" \"\" \"${sdl2_BINARY_DIR};${sdl2_image_BINARY_DIR};/opt/homebrew/lib;/opt/homebrew/opt/lib;/usr/local/lib\" \"\")
     ")
+else ()
+    install (DIRECTORY ${ASSETS_DIR}/ DESTINATION ${DIST_DIR})
 endif ()
 
 # Touch these files as a reminder that no IP is shipped with LoopyMSE
