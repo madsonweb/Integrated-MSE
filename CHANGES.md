@@ -7,6 +7,7 @@ and the exe's Details tab show it.
 - static SDL on Windows/Linux, no more dll/so next to the exe (mac keeps them in the .app)
 - linux install copies the assets too
 - workflow builds windows, linux and mac (arm64 only for now)
+- windows exe: the winpthread version resource ("POSIX WinThreads for Windows") no longer hides ours in Task Manager / Details tab
 
 ## 1.2.3
 - host header renamed to `loopy_host.h`, with neutral names, magic "LOOP" and `--host-api` exiting 43. A front-end has to be built with the same header.
