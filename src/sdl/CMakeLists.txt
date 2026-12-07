@@ -30,7 +30,19 @@ target_compile_definitions (LoopyMSE PRIVATE
 if (WIN32)
     target_sources (LoopyMSE PRIVATE "windows.rc")
     # fully static; winpthread is pulled in whole because std::thread needs its weak symbols
-    target_link_options (LoopyMSE PRIVATE -mwindows -static -static-libgcc -static-libstdc++ -Wl,--whole-archive -lwinpthread -Wl,--no-whole-archive)
+    # libwinpthread.a carries its own VERSIONINFO (version.o: "POSIX WinThreads for Windows"). Linked whole,
+    # it ends up first in the exe and Task Manager / Explorer show it instead of ours. So link a copy without version.o.
+    execute_process (COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libwinpthread.a
+                     OUTPUT_VARIABLE WINPTHREAD_LIB OUTPUT_STRIP_TRAILING_WHITESPACE)
+    set (WINPTHREAD_NOVER "${CMAKE_CURRENT_BINARY_DIR}/libwinpthread_nover.a")
+    if (EXISTS "${WINPTHREAD_LIB}")
+        file (COPY_FILE "${WINPTHREAD_LIB}" "${WINPTHREAD_NOVER}")
+        execute_process (COMMAND ${CMAKE_AR} d "${WINPTHREAD_NOVER}" version.o OUTPUT_QUIET ERROR_QUIET)
+        set (WINPTHREAD_LINK "${WINPTHREAD_NOVER}")
+    else ()
+        set (WINPTHREAD_LINK -lwinpthread)
+    endif ()
+    target_link_options (LoopyMSE PRIVATE -mwindows -static -static-libgcc -static-libstdc++ -Wl,--whole-archive ${WINPTHREAD_LINK} -Wl,--no-whole-archive)
 elseif (APPLE)
     set (CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "" FORCE)
     set (CMAKE_MACOSX_RPATH ON)
