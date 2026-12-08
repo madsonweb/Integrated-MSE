@@ -14,6 +14,9 @@ permissions:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    # Linux builds inside an old distro so the binary only needs an old glibc.
+    # Empty for windows/macos, which then run directly on the runner.
+    container: ${{ matrix.container }}
 
     strategy:
       fail-fast: false
@@ -25,6 +28,7 @@ jobs:
             artifact: linux
             c_compiler: gcc
             cpp_compiler: g++
+            container: ubuntu:20.04
           - os: windows-latest
             artifact: windows
             c_compiler: gcc
@@ -35,17 +39,29 @@ jobs:
             cpp_compiler: clang++
 
     steps:
+    # Before checkout: the bare container has no git yet. Runs as root, so no sudo.
+    - name: Dependencies (Ubuntu 20.04 container)
+      if: startsWith(matrix.os, 'ubuntu-')
+      shell: bash
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          build-essential git ca-certificates python3-pip python3-setuptools ninja-build pkg-config file \
+          libboost-program-options-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+          libxss-dev libxfixes-dev libxinerama-dev libxxf86vm-dev libxkbcommon-dev libwayland-dev \
+          wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+          libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libpng-dev libjpeg-dev zlib1g-dev
+        # the project needs CMake 3.30+, Ubuntu 20.04 ships 3.16
+        pip3 install cmake
+
     - uses: actions/checkout@v6
 
     - name: Dependencies (macOS)
       if: startsWith(matrix.os, 'macos-')
       shell: bash
       run: brew install boost
-
-    - name: Dependencies (Ubuntu)
-      if: startsWith(matrix.os, 'ubuntu-')
-      shell: bash
-      run: sudo apt update && sudo apt install -y libboost-all-dev cmake
 
     - name: Dependencies (Windows)
       id: msys2
@@ -56,11 +72,12 @@ jobs:
         suppress-deprecation-warnings: msystem-mingw64
         install: mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-boost
 
+    # $GITHUB_WORKSPACE, not ${{ github.workspace }}: inside a container the two can be different paths.
     - name: Set paths
       id: strings
       shell: bash
       run: |
-        ws="${{ github.workspace }}"
+        ws="$GITHUB_WORKSPACE"
         if [[ "$RUNNER_OS" == "Windows" ]]; then ws=$(echo "$ws" | sed 's/\\/\//g'); fi
         echo "github_workspace=$ws" >> "$GITHUB_OUTPUT"
         echo "build-output-dir=$ws/build" >> "$GITHUB_OUTPUT"
@@ -84,7 +101,7 @@ jobs:
         -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}
         -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
         -DMSYS2_LOCATION=${{ steps.msys2.outputs.msys2-location }}
-        -S ${{ github.workspace }}
+        -S ${{ steps.strings.outputs.github_workspace }}
 
     - name: Build
       if: matrix.os != 'windows-latest'
@@ -94,6 +111,15 @@ jobs:
       if: matrix.os == 'windows-latest'
       shell: msys2 {0}
       run: cmake --build "${{ steps.strings.outputs.build-output-dir }}" --config ${{ matrix.build_type }} --target install
+
+    # Fails the build if the Linux binary starts needing a newer glibc than Ubuntu 20.04 has (2.31).
+    - name: Check glibc requirement (Linux)
+      if: startsWith(matrix.os, 'ubuntu-')
+      shell: bash
+      run: |
+        max=$(objdump -T "${{ steps.strings.outputs.build-output-dir }}/dist/LoopyMSE" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
+        echo "LoopyMSE needs glibc $max or newer"
+        [ "$(printf '%s\n' "$max" 2.31 | sort -V | tail -1)" = "2.31" ] || { echo "too new"; exit 1; }
 
     - name: Upload
       uses: actions/upload-artifact@v7
