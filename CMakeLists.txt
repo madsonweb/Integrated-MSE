@@ -13,6 +13,25 @@ set (PROJECT_ORG "LoopyMSE")
 
 string (REPLACE "/DNDEBUG" "" CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
 
+# Linux: bind libm calls (exp/log/pow and the float versions) to their oldest symbol versions, for every
+# target including SDL, so the binary does not demand glibc 2.27/2.29 just for those.
+# The header is generated here at configure time, so there is no extra file in the repo.
+if (UNIX AND NOT APPLE)
+    set (SYMVER_HEADER "${CMAKE_BINARY_DIR}/symver_compat.h")
+    file (WRITE "${SYMVER_HEADER}" [=[
+#if defined(__linux__) && defined(__x86_64__)
+__asm__(".symver exp,exp@GLIBC_2.2.5");
+__asm__(".symver log,log@GLIBC_2.2.5");
+__asm__(".symver pow,pow@GLIBC_2.2.5");
+__asm__(".symver expf,expf@GLIBC_2.2.5");
+__asm__(".symver logf,logf@GLIBC_2.2.5");
+__asm__(".symver powf,powf@GLIBC_2.2.5");
+#endif
+]=])
+    set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -include ${SYMVER_HEADER}")
+    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include ${SYMVER_HEADER}")
+endif ()
+
 ### DEPENDENCIES
 include (FetchContent)
 
@@ -60,6 +79,11 @@ set (SDL2IMAGE_JXL OFF CACHE BOOL "" FORCE)
 set (SDL2IMAGE_TIF OFF CACHE BOOL "" FORCE)
 
 set (SDL2IMAGE_PNG ON CACHE BOOL "" FORCE)
+if (NOT APPLE AND NOT WIN32)
+    # link libpng/libjpeg in, instead of looking for them at run time
+    set (SDL2IMAGE_PNG_SHARED OFF CACHE BOOL "" FORCE)
+    set (SDL2IMAGE_JPG_SHARED OFF CACHE BOOL "" FORCE)
+endif ()
 set (SDL2IMAGE_JPG ON CACHE BOOL "" FORCE)
 
 set (SDL2IMAGE_VENDORED OFF CACHE BOOL "" FORCE)
