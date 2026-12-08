@@ -17,6 +17,25 @@ target_link_libraries (LoopyMSE PRIVATE
 # shm_open is in librt on older glibc
 if (UNIX AND NOT APPLE)
     target_link_libraries (LoopyMSE PRIVATE rt)
+    # Run on as many Linux systems as possible: carry libstdc++ and libgcc inside the binary,
+    # so only the (very old, stable) glibc symbols are needed from the system.
+    find_package (Threads REQUIRED)
+    target_link_libraries (LoopyMSE PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+    target_link_options (LoopyMSE PRIVATE -static-libstdc++ -static-libgcc)
+    # memfd_create() arrived in glibc 2.27; calling the kernel directly keeps older systems working.
+    # Generated at configure time, so there is no extra file in the repo.
+    set (MEMFD_SHIM "${CMAKE_CURRENT_BINARY_DIR}/compat_linux.c")
+    file (WRITE "${MEMFD_SHIM}" [=[
+#define _GNU_SOURCE
+#include <unistd.h>
+#include <sys/syscall.h>
+#ifdef SYS_memfd_create
+int memfd_create(const char* name, unsigned int flags) {
+    return (int)syscall(SYS_memfd_create, name, flags);
+}
+#endif
+]=])
+    target_sources (LoopyMSE PRIVATE "${MEMFD_SHIM}")
 endif ()
 
 target_compile_definitions (LoopyMSE PRIVATE
