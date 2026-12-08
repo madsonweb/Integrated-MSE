@@ -4,6 +4,7 @@ Build number: `PROJECT_VERSION_BUILD` in `CMakeLists.txt`, and again in `src/sdl
 and the exe's Details tab show it.
 
 ## 1.2.4
+- linux: libstdc++ and libgcc linked in, libpng/libjpeg linked in, libm calls bound to old symbol versions, memfd_create via a direct syscall: the binary now needs glibc 2.17 or newer only (was whatever the build machine had). Build it on an old distro (Ubuntu 20.04) to keep it that way
 - static SDL on Windows/Linux, no more dll/so next to the exe (mac keeps them in the .app)
 - linux install copies the assets too
 - workflow builds windows, linux and mac (arm64 only for now)
